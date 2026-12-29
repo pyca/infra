@@ -66,6 +66,24 @@ RUN if [ "$(readelf -h /proc/self/exe | grep -o 'Machine:.* ARM')" ]; \
         rm -rf /var/lib/apt/lists; \
     fi
 
+# Some of GitHub's arm64 runners (Neoverse V3) can't execute 32-bit code. For
+# 32-bit ARM jobs to work there, their first step has to run register-qemu-arm
+# (in a --privileged container), and everything that runs before that has to be
+# arm64: busybox-static is the shell for that step (`shell: busybox-static sh -e
+# {0}`), and the `tail` that Github Actions starts the container with.
+COPY register-qemu-arm /usr/local/bin/
+RUN if [ "$(readelf -h /proc/self/exe | grep -o 'Machine:.* ARM')" ]; \
+    then \
+        apt-get update; \
+        apt-get install -y --no-install-recommends busybox-static:arm64; \
+        apt-get clean; \
+        rm -rf /var/lib/apt/lists; \
+        ln -s /usr/bin/busybox-static /usr/local/bin/tail; \
+        register-qemu-arm --download-only; \
+    else \
+        rm /usr/local/bin/register-qemu-arm; \
+    fi
+
 RUN python3 -m venv /venv && /venv/bin/pip install -U pip wheel --no-cache-dir
 
 # Deduplicate libLLVM and strip the big binaries (with llvm-strip; GNU strip

@@ -63,6 +63,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 # that step's shell and as the `tail` that Github Actions starts the container
 # with.
 COPY register-qemu-arm /usr/local/bin/
+COPY qemu-version.sh /root/qemu-version.sh
 RUN if [ "$(readelf -h /proc/self/exe | grep -o 'Machine:.* ARM')" ]; \
     then \
         dpkg --add-architecture arm64; \
@@ -71,8 +72,9 @@ RUN if [ "$(readelf -h /proc/self/exe | grep -o 'Machine:.* ARM')" ]; \
         apt-get clean; \
         rm -rf /var/lib/apt/lists; \
         ln -s /usr/bin/busybox-static /usr/local/bin/tail; \
-        curl -fsSL -o /usr/local/bin/qemu-arm https://github.com/reaperhulk/qemu/releases/download/vg-20261222.3/qemu-arm-aarch64 && \
-        echo "caf5b17b2d50759b0ad1312624bfa15d09cbae718fee7f886bc965bf7551ef2c  /usr/local/bin/qemu-arm" | sha256sum -c && \
+        . /root/qemu-version.sh; \
+        curl -fsSL -o /usr/local/bin/qemu-arm "https://github.com/reaperhulk/qemu/releases/download/${QEMU_ARM_VERSION}/qemu-arm-aarch64" && \
+        echo "${QEMU_ARM_SHA256}  /usr/local/bin/qemu-arm" | sha256sum -c && \
         chmod +x /usr/local/bin/qemu-arm; \
     fi
 

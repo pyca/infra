@@ -57,31 +57,23 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 # usually on an arm64 host), install arm64 libc/c++. This is so that when
 # Github Actions injects an arm64 node binary into the container, it can find
 # the dynamic linker.
+#
+# Some of those hosts can't run 32-bit code, so jobs first run
+# register-qemu-arm. What runs before it has to be arm64: busybox-static, as
+# that step's shell and as the `tail` that Github Actions starts the container
+# with.
+COPY register-qemu-arm /usr/local/bin/
 RUN if [ "$(readelf -h /proc/self/exe | grep -o 'Machine:.* ARM')" ]; \
     then \
         dpkg --add-architecture arm64; \
         apt-get update; \
-        apt-get install -y --no-install-recommends libc6:arm64 libstdc++6:arm64; \
-        apt-get clean; \
-        rm -rf /var/lib/apt/lists; \
-    fi
-
-# Some of GitHub's arm64 runners (Neoverse V3) can't execute 32-bit code. For
-# 32-bit ARM jobs to work there, their first step has to run register-qemu-arm
-# (in a --privileged container), and everything that runs before that has to be
-# arm64: busybox-static is the shell for that step (`shell: busybox-static sh -e
-# {0}`), and the `tail` that Github Actions starts the container with.
-COPY register-qemu-arm /usr/local/bin/
-RUN if [ "$(readelf -h /proc/self/exe | grep -o 'Machine:.* ARM')" ]; \
-    then \
-        apt-get update; \
-        apt-get install -y --no-install-recommends busybox-static:arm64; \
+        apt-get install -y --no-install-recommends libc6:arm64 libstdc++6:arm64 busybox-static:arm64; \
         apt-get clean; \
         rm -rf /var/lib/apt/lists; \
         ln -s /usr/bin/busybox-static /usr/local/bin/tail; \
-        register-qemu-arm --download-only; \
-    else \
-        rm /usr/local/bin/register-qemu-arm; \
+        curl -fsSL -o /usr/local/bin/qemu-arm https://github.com/reaperhulk/qemu/releases/download/vg-20261222.3/qemu-arm-aarch64 && \
+        echo "caf5b17b2d50759b0ad1312624bfa15d09cbae718fee7f886bc965bf7551ef2c  /usr/local/bin/qemu-arm" | sha256sum -c && \
+        chmod +x /usr/local/bin/qemu-arm; \
     fi
 
 RUN python3 -m venv /venv && /venv/bin/pip install -U pip wheel --no-cache-dir

@@ -1,4 +1,5 @@
 ARG RELEASE
+FROM --platform=linux/arm64 busybox:musl AS busybox
 FROM ubuntu:${RELEASE}
 
 # Increment this to blow away the docker cache
@@ -65,6 +66,8 @@ RUN if [ "$(readelf -h /proc/self/exe | grep -o 'Machine:.* ARM')" ]; \
         apt-get clean; \
         rm -rf /var/lib/apt/lists; \
     fi
+
+RUN --mount=from=busybox,target=/busybox --mount=from=qemu-arm,target=/qemu-arm /qemu-arm/install.sh
 
 RUN python3 -m venv /venv && /venv/bin/pip install -U pip wheel --no-cache-dir
 

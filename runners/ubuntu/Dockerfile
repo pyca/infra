@@ -1,4 +1,5 @@
 ARG RELEASE
+FROM --platform=linux/arm64 busybox:musl AS busybox
 FROM ubuntu:${RELEASE}
 
 # Increment this to blow away the docker cache
@@ -57,26 +58,16 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 # usually on an arm64 host), install arm64 libc/c++. This is so that when
 # Github Actions injects an arm64 node binary into the container, it can find
 # the dynamic linker.
-#
-# Some of those hosts can't run 32-bit code, so jobs first run
-# register-qemu-arm. What runs before it has to be arm64: busybox-static, as
-# that step's shell and as the `tail` that Github Actions starts the container
-# with.
-COPY register-qemu-arm /usr/local/bin/
-COPY qemu-version.sh /root/qemu-version.sh
 RUN if [ "$(readelf -h /proc/self/exe | grep -o 'Machine:.* ARM')" ]; \
     then \
         dpkg --add-architecture arm64; \
         apt-get update; \
-        apt-get install -y --no-install-recommends libc6:arm64 libstdc++6:arm64 busybox-static:arm64; \
+        apt-get install -y --no-install-recommends libc6:arm64 libstdc++6:arm64; \
         apt-get clean; \
         rm -rf /var/lib/apt/lists; \
-        ln -s /usr/bin/busybox-static /usr/local/bin/tail; \
-        . /root/qemu-version.sh; \
-        curl -fsSL -o /usr/local/bin/qemu-arm "https://github.com/reaperhulk/qemu/releases/download/${QEMU_ARM_VERSION}/qemu-arm-aarch64" && \
-        echo "${QEMU_ARM_SHA256}  /usr/local/bin/qemu-arm" | sha256sum -c && \
-        chmod +x /usr/local/bin/qemu-arm; \
     fi
+
+RUN --mount=from=busybox,target=/busybox --mount=from=qemu-arm,target=/qemu-arm /qemu-arm/install.sh
 
 RUN python3 -m venv /venv && /venv/bin/pip install -U pip wheel --no-cache-dir
 

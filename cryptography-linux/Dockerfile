@@ -1,6 +1,7 @@
 ARG NODE24_ARCH_RELEASE
 ARG PYCA_RELEASE
 FROM ghcr.io/pyca/static-nodejs-${NODE24_ARCH_RELEASE} AS staticnodejs24
+FROM --platform=linux/arm64 busybox:musl AS busybox
 FROM quay.io/pypa/${PYCA_RELEASE}
 LABEL org.opencontainers.image.authors="Python Cryptographic Authority"
 WORKDIR /root
@@ -25,6 +26,8 @@ RUN \
       rm -rf /var/cache/yum; \
     fi; \
   fi
+
+RUN --mount=from=busybox,target=/busybox --mount=from=qemu-arm,target=/qemu-arm /qemu-arm/install.sh
 
 COPY --from=staticnodejs24 /out/ /staticnode/24/
 ADD install_openssl.sh /root/install_openssl.sh

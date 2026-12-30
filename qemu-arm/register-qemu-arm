@@ -1,9 +1,9 @@
-#!/usr/bin/busybox-static sh
+#!/usr/local/bin/busybox-static sh
 # Has the kernel run 32-bit ARM executables under QEMU if the CPU can't run
 # them, as on Neoverse V3. This needs a --privileged container.
 set -eu
-if ! /lib/ld-linux-armhf.so.3 --version > /dev/null 2>&1; then
-    mount -t binfmt_misc binfmt_misc /proc/sys/fs/binfmt_misc
+if ! /bin/true 2> /dev/null; then
+    busybox-static mount -t binfmt_misc binfmt_misc /proc/sys/fs/binfmt_misc
     # Any 32-bit ELF file. F opens QEMU now, so that every container can use it.
     printf '%s' ':qemu-arm:M::\x7fELF\x01::/usr/local/bin/qemu-arm:F' > /proc/sys/fs/binfmt_misc/register
 fi
